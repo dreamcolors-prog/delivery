@@ -1,0 +1,72 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><title>청평·설악 배달</title><style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;background:#17181b;color:#fff;font:16px/1.4 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overscroll-behavior:none;-webkit-text-size-adjust:100%}
+button,select{font:inherit;color:#fff;background:#2a2c31;border:0;border-radius:10px;padding:10px 14px}
+#top{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:3px solid #7fd0f5}#top b{margin-right:auto;font-size:20px}
+#wrap{flex:1;display:flex;min-height:0}#side{width:38%;min-width:320px;display:flex;flex-direction:column;padding:10px}#info{flex:1;overflow:auto}
+#right{flex:1;position:relative}#map{position:absolute;inset:0;background:#33434a}#msg{position:absolute;inset:40% 10% auto;text-align:center;z-index:2;pointer-events:none}
+#tools{position:absolute;right:10px;top:10px;z-index:3;display:grid;gap:8px}
+.card{border:1px solid #3a3d44;border-radius:10px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center}
+.n{padding:4px 8px;color:#aaa}.n.on{font-size:26px;font-weight:700;color:#fff;border:2px solid #7fd0f5;border-radius:10px}
+.lab{font-size:12px;color:#aaa;margin-top:14px}.val{border-bottom:1px solid #3a3d44;padding:4px 0;user-select:none;-webkit-user-select:none}#addr{font-size:24px;font-weight:700}
+.item{margin:6px 0;font-size:23px;font-weight:700;user-select:none;-webkit-user-select:none}.add{width:100%;background:none;border:2px dashed #7fd0f5;color:#7fd0f5}
+#nav{display:flex;gap:8px}#ok{flex:1;background:#2f7cf6;font-size:21px;font-weight:700;padding:16px}#ok.near{background:#1d9e57}
+button,select{min-height:48px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.n{display:inline-block}
+@media(orientation:portrait){#wrap{flex-direction:column-reverse}#right{flex:none;height:34%}#side{width:100%;min-width:0;flex:1;min-height:0;padding:8px 12px}
+#top{padding:4px 10px;gap:8px;font-size:14px;white-space:nowrap}#top b{font-size:17px}#all{width:96px}
+#tools{left:8px;right:8px;top:8px;display:flex;justify-content:space-between}#tools button{font-size:13px;padding:6px 10px;min-height:40px}
+.lab{margin-top:8px}#addr{font-size:22px}#gps{margin:6px 0;font-size:14px}#ok{min-height:60px}#prev,#next{width:64px;font-size:28px}}
+@media(orientation:landscape) and (max-height:500px){#top{padding:2px 10px}#top button,#top select{min-height:36px;padding:4px 10px}#side{width:44%;min-width:0;padding:6px 8px}.lab{margin-top:6px}#addr{font-size:19px}.item{font-size:19px;margin:4px 0}#gps{margin:4px 0;font-size:13px}#tools button{min-height:36px;padding:4px 8px;font-size:12px}}
+.card.item{padding:6px 10px}#dlg{border:0;border-radius:14px;background:#222429;color:#fff;width:min(90vw,420px)}#dlg input{width:100%;font-size:16px;padding:10px;margin:10px 0}
+@media(orientation:landscape) and (max-height:500px){.lab{display:none}#info .card{padding:2px 8px;margin-bottom:2px}.n.on{font-size:20px}.app{min-height:36px;padding:4px 10px}#addr{font-size:17px}#place{font-size:14px;color:#ccc}.item{font-size:18px;margin:4px 0}.add{min-height:36px;padding:4px}#ok{min-height:44px;padding:6px;font-size:18px}#prev,#next{min-height:44px;width:52px}#gps{margin:2px 0;font-size:12px}}
+</style></head><body>
+<div id="top"><b>청평·설악</b><span id="time"></span><span id="cnt"></span><input type="file" id="file" hidden><select id="all" aria-label="배달지 선택"></select></div>
+<div id="wrap"><section id="side"><div id="info"></div><p id="gps">GPS 확인 중</p><div id="nav"><button id="prev" aria-label="이전">‹</button><button id="ok"></button><button id="next" aria-label="다음">›</button></div></section>
+<section id="right"><div id="map"></div><div id="msg">지도를 보려면 '지도 키'를 눌러<br>카카오 JavaScript 키를 입력하세요</div><div id="tools"><button id="key">지도 키</button><button id="follow">내 위치 따라가기 켜짐</button><button id="fix">여기를 마커로 저장</button></div></section></div>
+<dialog id="dlg"><form method="dialog"><div id="dt"></div><input id="di"><button value="ok">확인</button> <button value="no">취소</button></form></dialog>
+<script>
+const $=x=>document.getElementById(x);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('t1223'+k))??d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem('t1223'+k,JSON.stringify(v))}catch(e){}};
+const D=load('data',[]),done=load('done',{}),P=load('pos',{}),ed=load('edit',{});
+let cur=load('cur',0),me=null,follow=true,map,geo,mk,my,line,start=load('start',0);
+const el=(t,c,x)=>{const e=document.createElement(t);e.className=c||'';e.textContent=x??'';return e};
+const get=r=>({a:r.a+' '+r.d,m:r.m,i:r.i,...ed[r.s]});
+const dist=(a,b)=>{const k=Math.PI/180,x=(b[1]-a[1])*k*Math.cos((a[0]+b[0])*k/2),y=(b[0]-a[0])*k;return Math.round(Math.hypot(x,y)*6371000)};
+const mask=n=>{const s=n.split(',')[0].replace(/님$/,'');return s.length<2?s:s[0]+'*'+s.slice(2)};
+const ask=(t,v)=>new Promise(res=>{const d=$('dlg'),i=$('di');$('dt').textContent=t;i.hidden=v===undefined;i.value=v??'';d.returnValue='';d.onclose=()=>res(d.returnValue=='ok'?(v===undefined?true:i.value.trim()):null);d.showModal()});
+function hold(e,f){let t;e.onpointerdown=()=>t=setTimeout(f,600);e.onpointerup=e.onpointerleave=e.onpointercancel=()=>clearTimeout(t);e.oncontextmenu=v=>v.preventDefault()}
+function change(k,v){const r=D[cur];ed[r.s]={...ed[r.s],[k]:v};save('edit',ed);draw()}
+function draw(){if(!D.length){const b=el('button','add','명단 파일 선택');b.onclick=()=>$('file').click();$('info').textContent='';$('info').append(el('p','','먼저 휴대폰에 저장한 명단 파일을 선택하세요.'),b);$('ok').textContent='-';return}const r=D[cur],v=get(r),box=$('info');box.textContent='';
+const h=el('div','card'),pg=el('div');for(let j=cur-1;j<=cur+1;j++)if(D[j]){const b=el('span','n'+(j==cur?' on':''),D[j].s);b.onclick=()=>go(j);pg.append(b)}
+const who=el('div');who.style.textAlign='right';who.append(el('div','',mask(r.n)),el('div','',(cur+1)+' / '+D.length+(P[r.s]&&D[cur+1]&&P[D[cur+1].s]?' · 다음 '+dist(P[r.s],P[D[cur+1].s])+'m':'')));const app=el('button','app','지도 앱');h.append(pg,who,app);
+app.onclick=()=>location.href=P[r.s]?'kakaomap://route?ep='+P[r.s]+'&by=CAR':'kakaomap://search?q='+encodeURIComponent(r.q);
+box.append(h);
+for(const[k,t,id]of[['a','주소','addr'],['m','배달 장소','place']]){const e=el('div','val',v[k]);e.id=id;hold(e,async()=>{const n=await ask(t+' 수정',v[k]);if(n){if(k=='a'){delete P[r.s];save('pos',P)}change(k,n);if(k=='a')show()}});box.append(el('div','lab',t+' (꾹 눌러 수정)'),e)}
+box.append(el('div','lab','품목 (꾹 눌러 수량 수정, 0은 삭제)'));
+v.i.forEach(([p,q],j)=>{const c=el('div','card item');c.append(el('span','',p),el('span','','×'+q));hold(c,async()=>{const n=await ask(p+' 수량',String(q));if(n===null||!/^\d+$/.test(n))return;const a=v.i.map(x=>[...x]);a[j][1]=+n;change('i',a.filter(x=>x[1]))});box.append(c)});
+const add=el('button','add','+ 품목 추가');add.onclick=async()=>{const p=await ask('품목 이름',''),q=p&&+await ask('수량','1');if(q>0)change('i',[...v.i,[p,q]])};box.append(add);
+$('ok').textContent=done[r.s]?'완료 취소':'✓ 배달 완료';$('cnt').textContent=Object.keys(done).length+' / '+D.length;$('all').value=cur;gpsText()}
+function gpsText(){const r=D[cur],t=P[r.s],d=me&&t?dist(me.p,t):null;$('gps').textContent=!me?'GPS 확인 중':'마커까지 '+(d===null?'-':d+'m')+' · GPS ±'+me.acc+'m';$('ok').classList.toggle('near',d!==null&&d<=20&&!done[r.s])}
+function paint(){if(!map||!D.length)return;const t=P[D[cur].s],ll=p=>new kakao.maps.LatLng(p[0],p[1]);
+mk.setMap(t?map:null);if(t)mk.setPosition(ll(t));if(me){my.setMap(map);my.setPosition(ll(me.p))}
+line.setPath(me&&t?[ll(me.p),ll(t)]:[]);if(follow&&me)map.setCenter(ll(me.p));else if(t)map.setCenter(ll(t))}
+function show(){if(!D.length)return;const r=D[cur];paint();if(!geo||P[r.s])return;geo.addressSearch(r.q,(res,st)=>{if(st===kakao.maps.services.Status.OK){P[r.s]=[+res[0].y,+res[0].x];save('pos',P);draw();paint()}})}
+function go(j){if(!D[j])return;cur=j;save('cur',j);follow=false;label();draw();show()}
+function label(){$('follow').textContent='내 위치 따라가기 '+(follow?'켜짐':'꺼짐')}
+D.forEach((r,j)=>{const o=el('option','',r.s+' '+r.n);o.value=j;$('all').append(o)});
+$('file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d[0].s)throw 0;localStorage.setItem('t1223data',JSON.stringify(d));save('cur',0);location.reload()}catch(x){ask('명단 파일이 아닙니다')}};
+$('all').onchange=e=>go(+e.target.value);$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
+$('ok').onclick=()=>{if(!D.length)return;const s=D[cur].s;if(done[s]){delete done[s];save('done',done);draw();return}done[s]=1;save('done',done);if(!start){start=Date.now();save('start',start)}if(D[cur+1])go(cur+1);else draw()};
+$('follow').onclick=()=>{follow=!follow;label();paint()};
+$('fix').onclick=async()=>{const s=D[cur].s;if(me&&await ask(s+'번 마커를 현재 위치로 저장할까요?')){P[s]=me.p;save('pos',P);draw();paint()}};
+$('key').onclick=async()=>{const k=await ask('카카오 JavaScript 키',load('key','4b3b401fc3083ea0865608eb295cee79'));if(k){save('key',k.trim());location.reload()}};
+setInterval(()=>{if(start){const m=Math.floor((Date.now()-start)/60000);$('time').textContent=Math.floor(m/60)+'시간 '+m%60+'분'}},1000);
+navigator.geolocation?.watchPosition(g=>{me={p:[g.coords.latitude,g.coords.longitude],acc:Math.round(g.coords.accuracy)};gpsText();paint()},()=>$('gps').textContent='위치 사용 불가: 파일 미리보기 말고 Safari 웹 주소로 여세요',{enableHighAccuracy:true});
+draw();
+const wake=()=>navigator.wakeLock?.request('screen').catch(()=>{});wake();document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});document.addEventListener('click',wake,{once:true});
+addEventListener('resize',()=>{if(map){map.relayout();paint()}});
+if(load('key','4b3b401fc3083ea0865608eb295cee79')){const s=document.createElement('script');s.src='https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&libraries=services&appkey='+encodeURIComponent(load('key','4b3b401fc3083ea0865608eb295cee79'));
+s.onerror=()=>$('msg').textContent='지도를 불러오지 못했습니다. 키와 등록한 웹 주소를 확인하세요.';
+s.onload=()=>kakao.maps.load(()=>{$('msg').remove();map=new kakao.maps.Map($('map'),{center:new kakao.maps.LatLng(37.73,127.45),level:3});geo=new kakao.maps.services.Geocoder();
+mk=new kakao.maps.Marker();my=new kakao.maps.Circle({radius:6,fillColor:'#2f7cf6',fillOpacity:1,strokeColor:'#fff',strokeWeight:3});line=new kakao.maps.Polyline({strokeColor:'#2f7cf6',strokeWeight:5,strokeStyle:'dash'});
+kakao.maps.event.addListener(map,'dragstart',()=>{follow=false;label()});show()});document.head.append(s)}
+</script></body></html>
