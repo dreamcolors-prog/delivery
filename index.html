@@ -19,14 +19,14 @@ button,select{min-height:48px;touch-action:manipulation;-webkit-tap-highlight-co
 .card.item{padding:6px 10px}#dlg{border:0;border-radius:14px;background:#222429;color:#fff;width:min(90vw,420px)}#dlg input{width:100%;font-size:16px;padding:10px;margin:10px 0}
 @media(orientation:landscape) and (max-height:500px){.lab{display:none}#info .card{padding:2px 8px;margin-bottom:2px}.n.on{font-size:20px}.app{min-height:36px;padding:4px 10px}#addr{font-size:17px}#place{font-size:14px;color:#ccc}.item{font-size:18px;margin:4px 0}.add{min-height:36px;padding:4px}#ok{min-height:44px;padding:6px;font-size:18px}#prev,#next{min-height:44px;width:52px}#gps{margin:2px 0;font-size:12px}}
 </style></head><body>
-<div id="top"><b>청평·설악</b><span id="time"></span><span id="cnt"></span><input type="file" id="file" hidden><select id="all" aria-label="배달지 선택"></select></div>
+<div id="top"><b>청평·설악</b><span id="time"></span><span id="cnt"></span><input type="file" id="file" hidden><button onclick="if(confirm('새 명단을 불러올까요? 완료 표시가 지워집니다.'))document.getElementById('file').click()">새 명단</button><select id="all" aria-label="배달지 선택"></select></div>
 <div id="wrap"><section id="side"><div id="info"></div><p id="gps">GPS 확인 중</p><div id="nav"><button id="prev" aria-label="이전">‹</button><button id="ok"></button><button id="next" aria-label="다음">›</button></div></section>
 <section id="right"><div id="map"></div><div id="msg">지도를 보려면 '지도 키'를 눌러<br>카카오 JavaScript 키를 입력하세요</div><div id="tools"><button id="key">지도 키</button><button id="follow">내 위치 따라가기 켜짐</button><button id="fix">여기를 마커로 저장</button></div></section></div>
 <dialog id="dlg"><form method="dialog"><div id="dt"></div><input id="di"><button value="ok">확인</button> <button value="no">취소</button></form></dialog>
 <script>
 const $=x=>document.getElementById(x);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('t1223'+k))??d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem('t1223'+k,JSON.stringify(v))}catch(e){}};
-const D=load('data',[]),done=load('done',{}),P=load('pos',{}),ed=load('edit',{});
+const D=load('data',[]),done=load('done',{}),P=load('posq',{}),ed=load('edit',{});
 let cur=load('cur',0),me=null,follow=true,map,geo,mk,my,line,start=load('start',0);
 const el=(t,c,x)=>{const e=document.createElement(t);e.className=c||'';e.textContent=x??'';return e};
 const get=r=>({a:r.a+' '+r.d,m:r.m,i:r.i,...ed[r.s]});
@@ -37,27 +37,27 @@ function hold(e,f){let t;e.onpointerdown=()=>t=setTimeout(f,600);e.onpointerup=e
 function change(k,v){const r=D[cur];ed[r.s]={...ed[r.s],[k]:v};save('edit',ed);draw()}
 function draw(){if(!D.length){const b=el('button','add','명단 파일 선택');b.onclick=()=>$('file').click();$('info').textContent='';$('info').append(el('p','','먼저 휴대폰에 저장한 명단 파일을 선택하세요.'),b);$('ok').textContent='-';return}const r=D[cur],v=get(r),box=$('info');box.textContent='';
 const h=el('div','card'),pg=el('div');for(let j=cur-1;j<=cur+1;j++)if(D[j]){const b=el('span','n'+(j==cur?' on':''),D[j].s);b.onclick=()=>go(j);pg.append(b)}
-const who=el('div');who.style.textAlign='right';who.append(el('div','',mask(r.n)),el('div','',(cur+1)+' / '+D.length+(P[r.s]&&D[cur+1]&&P[D[cur+1].s]?' · 다음 '+dist(P[r.s],P[D[cur+1].s])+'m':'')));const app=el('button','app','지도 앱');h.append(pg,who,app);
-app.onclick=()=>location.href=P[r.s]?'kakaomap://route?ep='+P[r.s]+'&by=CAR':'kakaomap://search?q='+encodeURIComponent(r.q);
+const who=el('div');who.style.textAlign='right';who.append(el('div','',mask(r.n)),el('div','',(cur+1)+' / '+D.length+(P[r.q]&&D[cur+1]&&P[D[cur+1].q]?' · 다음 '+dist(P[r.q],P[D[cur+1].q])+'m':'')));const app=el('button','app','지도 앱');h.append(pg,who,app);
+app.onclick=()=>location.href=P[r.q]?'kakaomap://route?ep='+P[r.q]+'&by=CAR':'kakaomap://search?q='+encodeURIComponent(r.q);
 box.append(h);
-for(const[k,t,id]of[['a','주소','addr'],['m','배달 장소','place']]){const e=el('div','val',v[k]);e.id=id;hold(e,async()=>{const n=await ask(t+' 수정',v[k]);if(n){if(k=='a'){delete P[r.s];save('pos',P)}change(k,n);if(k=='a')show()}});box.append(el('div','lab',t+' (꾹 눌러 수정)'),e)}
+for(const[k,t,id]of[['a','주소','addr'],['m','배달 장소','place']]){const e=el('div','val',v[k]);e.id=id;hold(e,async()=>{const n=await ask(t+' 수정',v[k]);if(n){if(k=='a'){delete P[r.q];save('posq',P)}change(k,n);if(k=='a')show()}});box.append(el('div','lab',t+' (꾹 눌러 수정)'),e)}
 box.append(el('div','lab','품목 (꾹 눌러 수량 수정, 0은 삭제)'));
 v.i.forEach(([p,q],j)=>{const c=el('div','card item');c.append(el('span','',p),el('span','','×'+q));hold(c,async()=>{const n=await ask(p+' 수량',String(q));if(n===null||!/^\d+$/.test(n))return;const a=v.i.map(x=>[...x]);a[j][1]=+n;change('i',a.filter(x=>x[1]))});box.append(c)});
 const add=el('button','add','+ 품목 추가');add.onclick=async()=>{const p=await ask('품목 이름',''),q=p&&+await ask('수량','1');if(q>0)change('i',[...v.i,[p,q]])};box.append(add);
 $('ok').textContent=done[r.s]?'완료 취소':'✓ 배달 완료';$('cnt').textContent=Object.keys(done).length+' / '+D.length;$('all').value=cur;gpsText()}
-function gpsText(){const r=D[cur],t=P[r.s],d=me&&t?dist(me.p,t):null;$('gps').textContent=!me?'GPS 확인 중':'마커까지 '+(d===null?'-':d+'m')+' · GPS ±'+me.acc+'m';$('ok').classList.toggle('near',d!==null&&d<=20&&!done[r.s])}
-function paint(){if(!map||!D.length)return;const t=P[D[cur].s],ll=p=>new kakao.maps.LatLng(p[0],p[1]);
+function gpsText(){const r=D[cur],t=P[r.q],d=me&&t?dist(me.p,t):null;$('gps').textContent=!me?'GPS 확인 중':'마커까지 '+(d===null?'-':d+'m')+' · GPS ±'+me.acc+'m';$('ok').classList.toggle('near',d!==null&&d<=20&&!done[r.s])}
+function paint(){if(!map||!D.length)return;const t=P[D[cur].q],ll=p=>new kakao.maps.LatLng(p[0],p[1]);
 mk.setMap(t?map:null);if(t)mk.setPosition(ll(t));if(me){my.setMap(map);my.setPosition(ll(me.p))}
 line.setPath(me&&t?[ll(me.p),ll(t)]:[]);if(follow&&me)map.setCenter(ll(me.p));else if(t)map.setCenter(ll(t))}
-function show(){if(!D.length)return;const r=D[cur];paint();if(!geo||P[r.s])return;geo.addressSearch(r.q,(res,st)=>{if(st===kakao.maps.services.Status.OK){P[r.s]=[+res[0].y,+res[0].x];save('pos',P);draw();paint()}})}
+function show(){if(!D.length)return;const r=D[cur];paint();if(!geo||P[r.q])return;geo.addressSearch(r.q,(res,st)=>{if(st===kakao.maps.services.Status.OK){P[r.q]=[+res[0].y,+res[0].x];save('posq',P);draw();paint()}})}
 function go(j){if(!D[j])return;cur=j;save('cur',j);follow=false;label();draw();show()}
 function label(){$('follow').textContent='내 위치 따라가기 '+(follow?'켜짐':'꺼짐')}
 D.forEach((r,j)=>{const o=el('option','',r.s+' '+r.n);o.value=j;$('all').append(o)});
-$('file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d[0].s)throw 0;localStorage.setItem('t1223data',JSON.stringify(d));save('cur',0);location.reload()}catch(x){ask('명단 파일이 아닙니다')}};
+$('file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d[0].s)throw 0;localStorage.setItem('t1223data',JSON.stringify(d));for(const k of ['done','edit','cur','start'])localStorage.removeItem('t1223'+k);location.reload()}catch(x){ask('명단 파일이 아닙니다')}};
 $('all').onchange=e=>go(+e.target.value);$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
 $('ok').onclick=()=>{if(!D.length)return;const s=D[cur].s;if(done[s]){delete done[s];save('done',done);draw();return}done[s]=1;save('done',done);if(!start){start=Date.now();save('start',start)}if(D[cur+1])go(cur+1);else draw()};
 $('follow').onclick=()=>{follow=!follow;label();paint()};
-$('fix').onclick=async()=>{const s=D[cur].s;if(me&&await ask(s+'번 마커를 현재 위치로 저장할까요?')){P[s]=me.p;save('pos',P);draw();paint()}};
+$('fix').onclick=async()=>{const s=D[cur].s,q=D[cur].q;if(me&&await ask(s+'번 마커를 현재 위치로 저장할까요?')){P[q]=me.p;save('posq',P);draw();paint()}};
 $('key').onclick=async()=>{const k=await ask('카카오 JavaScript 키',load('key','4b3b401fc3083ea0865608eb295cee79'));if(k){save('key',k.trim());location.reload()}};
 setInterval(()=>{if(start){const m=Math.floor((Date.now()-start)/60000);$('time').textContent=Math.floor(m/60)+'시간 '+m%60+'분'}},1000);
 navigator.geolocation?.watchPosition(g=>{me={p:[g.coords.latitude,g.coords.longitude],acc:Math.round(g.coords.accuracy)};gpsText();paint()},()=>$('gps').textContent='위치 사용 불가: 파일 미리보기 말고 Safari 웹 주소로 여세요',{enableHighAccuracy:true});
